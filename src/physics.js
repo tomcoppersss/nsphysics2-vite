@@ -2,7 +2,7 @@
 
 import { data } from "react-router-dom";
 
-export let simulation;
+let simulation;
 let simulationid;
 let isRunning = false;
 
@@ -29,6 +29,16 @@ export function setSimulationSettings(settings) {
 
     console.log(simulation);
 
+}
+
+
+// Getters and setters have to be used when getting/setting simulation in Simulation.jsx since simulatiion cannot be assigned to if it is directly imported.
+export function getCurrentSimulation() {
+    return simulation;
+}
+
+export function setCurrentSimulation(newSimulation) {
+    simulation = newSimulation;
 }
 
 export function init(settings) {

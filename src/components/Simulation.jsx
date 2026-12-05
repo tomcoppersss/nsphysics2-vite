@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { UserAuth } from '../context/AuthContext.jsx'
-import { init, cleanup, GeneralSimObject, Force, simulation, initialiseSimulation } from '../physics.js';
+import { init, cleanup, GeneralSimObject, Force, initialiseSimulation, setCurrentSimulation, getCurrentSimulation } from '../physics.js';
 import { useNavigate } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { supabase } from '../lib/supabaseClient.js';
@@ -44,7 +44,7 @@ async function loadSimulation(instanceId) {
 
   // Reset simulation - don't want to combine the existing simulation with the newly loaded one
 
-  simulation = initialiseSimulation('Create your own', null);
+  setCurrentSimulation(initialiseSimulation('Create your own', null));
 
   // Instantiate objects and forces. simulation.objects and simulation.forces are handled here, and arrays in bidirectional hash map are initialised but empty
 
@@ -59,8 +59,8 @@ async function loadSimulation(instanceId) {
   // Add to bidirectional hash map
 
   // ensure a clean slate
-  simulation.objectToForces = null;
-  simulation.forceToObjects = null;
+  getCurrentSimulation().objectToForces = null;
+  getCurrentSimulation().forceToObjects = null;
 
   // Load object / force connections
 
@@ -73,13 +73,13 @@ async function loadSimulation(instanceId) {
 
   appliedForcesData.forEach(row => {
 
-    const object = simulation.objects.get(row.object_id);
-    const force = simulation.forces.get(row.force_id);
+    const object = getCurrentSimulation().objects.get(row.object_id);
+    const force = getCurrentSimulation().forces.get(row.force_id);
 
     if (!object || !force) return;
 
-    simulation.objectToForces.get(object).push(force);
-    simulation.forceToObjects.get(force).push(object);
+    getCurrentSimulation().objectToForces.get(object).push(force);
+    getCurrentSimulation().forceToObjects.get(force).push(object);
 
   })
 }
