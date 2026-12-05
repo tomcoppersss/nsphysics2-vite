@@ -1,6 +1,8 @@
 // Global variables
 
-let simulation;
+import { data } from "react-router-dom";
+
+export let simulation;
 let simulationid;
 let isRunning = false;
 
@@ -13,13 +15,29 @@ let scale;
 
 let cleanupController = new AbortController(); // used to control event listeners
 
-// General sim
+// Init
 
-export function init() {
+export function setSimulationSettings(settings) {
+
+    if (!simulation) return;
+
+    simulation.playbackSpeed = settings.playbackSpeed;
+    simulation.gravity = settings.gravity;
+    simulation.showProjectilePath = settings.showProjectilePath;
+    simulation.showVectors = settings.showVectors;
+    simulation.scale = settings.scale;
+
+    console.log(simulation);
+
+}
+
+export function init(settings) {
 
     canvas = document.getElementById('canvas');
     ctx = canvas.getContext('2d');
     simulation = initialiseSimulation('Create your own', null);
+    setSimulationSettings(settings);
+
     document.getElementById('selectSimType').value = 'Select sim type:';
     cleanupController = new AbortController();
 
@@ -31,13 +49,15 @@ export function init() {
         const btn = e.target.closest('button');
         if (!btn) return;
         simulation[btn.dataset.action]();
-    }, { signal: cleanupController.signal})
+    }, { signal: cleanupController.signal })
 
     document.getElementById('selectSimType').addEventListener('change', e => {
         const selectElement = document.getElementById('selectSimType');
         if (selectElement.value === "Select sim:") return;
         simulation = initialiseSimulation(selectElement.value, simulation);
-    }, { signal: cleanupController.signal});
+    }, { signal: cleanupController.signal });
+
+    // Set user settings
 
     function initCanvas() {
         // Canvas initialisation 
@@ -102,6 +122,7 @@ export function init() {
     initCanvas();
     resizeCanvas();
     
+
 }
 
 export function cleanup() {
@@ -112,14 +133,22 @@ export function cleanup() {
     simulation = null;
     isRunning = false;
     cleanupController.abort();
+    
 }
 
-function initialiseSimulation(selectElementValue, oldSimState) {
+export function initialiseSimulation(selectElementValue, oldSimState) {
 
     let leftSidebar = document.getElementById('leftSidebar');
     let rightSidebar = document.getElementById('rightSidebar');
     let sim;
-    
+
+    const defaultSimSettings = {
+        gravity: 9.81,
+        playbackSpeed: 1,
+        showVectors: false,
+        showProjectilePath: false
+    }
+
     function postSelectionLogic() {
         // just stuff that needs to be done AFTER the switch statement below, but is done regardless of the case
         document.getElementById('selectSimType').dataset.lastselected = selectElementValue;
@@ -170,7 +199,7 @@ function initialiseSimulation(selectElementValue, oldSimState) {
             });
 
             document.getElementById('newObjectButton').addEventListener('click', e => {
-                new GeneralSimObject(null);
+                new GeneralSimObject();
             });
 
             document.getElementById('forceListContainer').addEventListener('click', e => {
@@ -181,7 +210,7 @@ function initialiseSimulation(selectElementValue, oldSimState) {
             });
 
             document.getElementById('newForceButton').addEventListener('click', e => {
-                new Force(null);
+                new Force();
             });
 
             sim = {
@@ -319,16 +348,18 @@ function initialiseSimulation(selectElementValue, oldSimState) {
             // intiialise projectile motion sim
 
             postSelectionLogic();
+            console.log(oldSimState);
 
             sim = {
 
                 type: 'Projectle motion',
                 cannon: new Cannon(45, 50, 10, 5),
                 cannonballs: [],
-                gravity: 9.81,
                 airResistance: 0,
-                showVectors: false,
-                showProjectilePath: false,
+                gravity: oldSimState.gravity ?? defaultSimSettings.gravity,
+                playbackSpeed: oldSimState.playbackSpeed ?? defaultSimSettings.playbackSpeed,
+                showVectors: oldSimState.showVectors ?? defaultSimSettings.showVectors,
+                showProjectilePath: oldSimState.showProjectilePath ?? defaultSimSettings.showProjectilePath,
 
                 updateCanvas() {
                     clearCanvas();
@@ -400,9 +431,9 @@ function initialiseSimulation(selectElementValue, oldSimState) {
 
             };
 
-            // Initialise HTML
+            // Write HTML
             leftSidebar.innerHTML = `
-            <div style="height: 10%; max-height: 10%; background-color: #191A25;">
+            <div style="height: 10%; max-height: 10%; background-color: var(--dark-bg);">
             
             <div style="height: 10%; display: flex; flex-direction: column; margin-left: 10px;">
                 <p style="width: 100%; height: calc(100% / 3);">Edit simulation</p>
@@ -449,10 +480,10 @@ function initialiseSimulation(selectElementValue, oldSimState) {
                         <input editAirResistance="edit" type="number" name="airResistance" value="${sim.airResistance}">
 
                         <label for="showVectors">Show vectors</label>
-                        <input id="showVectors" type="checkbox" name="showVectors" value="${sim.showVectors}">
+                        <input id="showVectors" type="checkbox" name="showVectors" ${sim.showVectors ? 'checked' : ''}>
 
                         <label for="showProjectilePath">Show projectile path</label>
-                        <input id="showProjectilePath" type="checkbox" name="showProjectilePath" value="${sim.showProjectilePath}">
+                        <input id="showProjectilePath" type="checkbox" name="showProjectilePath" ${sim.showProjectilePath ? 'checked' : ''}>
                         
                     </div>
                 </div>
@@ -475,7 +506,7 @@ function initialiseSimulation(selectElementValue, oldSimState) {
 
             </div>
 
-            <div id="newObjectButtonContainer" style="width: 100%; height: 10%; background-color: #191A25;">
+            <div id="newObjectButtonContainer" style="width: 100%; height: 10%; background-color: var(--dark-bg);">
             <button id="fireCannonButton" style="width: 90%; height: 80%; margin-left: 5%; margin-top: 2.5%;">Fire Cannon</button>
             </div>
 
@@ -543,6 +574,8 @@ function initialiseSimulation(selectElementValue, oldSimState) {
     
 }
 
+// Canvas
+
 function resizeCanvas() {
 
     const rect = canvas.getBoundingClientRect();
@@ -561,6 +594,7 @@ function drawOutline(obj) {
     ctx.strokeStyle = '#d6cb00';
     ctx.strokeRect(obj.current.x - (obj.radius), obj.current.y - (obj.radius), (obj.radius*2) + 2, (obj.radius*2) + 2);
 }
+
 
 
 // worry later
@@ -582,11 +616,11 @@ function drawOutline(obj) {
 
 // General sim 
 
-class GeneralSimObject {
+export class GeneralSimObject {
     
     static nextid = 0;
 
-    constructor(projectileToCopy) { // projectileToCopy is not necessarily needed here
+    constructor(projectileToCopy, databaseCopy) { // projectileToCopy is not necessarily needed here
 
         // Add to object maps
         this.id = String(++GeneralSimObject.nextid);
@@ -604,8 +638,8 @@ class GeneralSimObject {
             Fx: Number(),
             Fy: Number(),
         };
-
-        if (!projectileToCopy) {
+        
+        if (!projectileToCopy && !databaseCopy) { // make new one
 
             // Physics properties
             this.initial = {
@@ -669,7 +703,7 @@ class GeneralSimObject {
                             `;
         }
         
-        else { // constructor for making an identical object from an existing one
+        if (projectileToCopy) { // constructor for making an identical object from an existing one
 
             // Physics properties
 
@@ -739,6 +773,75 @@ class GeneralSimObject {
                 
                             `;
 
+        }
+
+        if (databaseCopy) { // load from db
+            // Physics properties
+
+            this.id = String(databaseCopy.object_id);
+            simulation.objects.delete(this.id);
+            simulation.objects.set(this.id, this);
+            this.name = `Object ${this.id}`;
+
+            this.initial = {
+                x: databaseCopy.initial_posx,
+                y: databaseCopy.initial_posy,
+                Vx: databaseCopy.initial_velx,
+                Vy: databaseCopy.initial_vely
+            };
+            
+            this.mass = databaseCopy.mass;
+            this.affectedByGravity = databaseCopy.affected_by_gravity;
+            
+            // Geometrical properties 
+            this.radius = databaseCopy.radius;      
+            this.colour = databaseCopy.colour;
+
+            // Add HTML to object list container
+            let objectListContainer = document.getElementById('objectListContainer');
+            let newObjectDiv = document.createElement('div');
+            newObjectDiv.style = `width: 100%; height: 20%;`;
+            newObjectDiv.className = `objectMenu`;
+            newObjectDiv.id = `object${this.id}Menu`;
+            objectListContainer.appendChild(newObjectDiv);
+            newObjectDiv.innerHTML = `
+
+                    <div style="background-color: var(--header);">
+                        <div class="title">
+                            <p style="margin: 0;">${this.name}</p>
+                        </div>
+                    </div>
+                    
+                    <div style="
+                        height: 100%;
+                        display: flex;
+                        background-color: #1E1F2B;">
+
+                        <div style="width: calc(100% / 3);">
+                            
+                            <button data-action="edit" data-id="${this.id}" class="objectPropertyButton">
+
+                            <span class="material-symbols-outlined">edit</span>
+                            </button>
+                        </div>
+
+                        <div style="width: calc(100% / 3);">
+                            
+                            <button data-action="copy" data-id="${this.id}" class="objectPropertyButton">
+
+                            <span class="material-symbols-outlined">content_paste</span>
+                            </button>
+                        </div>
+
+                        <div style="width: calc(100% / 3);">
+                            
+                            <button data-action="delete" data-id="${this.id}" class="objectPropertyButton">
+
+                            <span class="material-symbols-outlined">delete</span>
+                            </button>
+                        </div>
+
+                            `;
         }
 
         Object.keys(this.initial).forEach(key => {
@@ -816,7 +919,7 @@ class GeneralSimObject {
                     this.colour = element.value;
                     break;
                 case 'affectedByGravity':
-                    this.affectedByGravity = element.value === 'True';
+                    this.affectedByGravity = (element.value === 'True');
                     break;
         }
     });
@@ -936,7 +1039,6 @@ class GeneralSimObject {
                 const objects = simulation.forceToObjects.get(force);
                 if (objects) {
                     simulation.objects.delete(obj);
-                    if (simulation.objects.size === 0) simulation.forceToObjects.delete(force);
                 }
             }
         }
@@ -948,12 +1050,11 @@ class GeneralSimObject {
     
 }
 
-
-class Force {
+export class Force {
 
     static nextid = 0;
 
-    constructor(forceToCopy) {
+    constructor(forceToCopy, databaseCopy) {
 
         // Add to object maps
         this.id = String(++Force.nextid);
@@ -961,10 +1062,8 @@ class Force {
         simulation.forceToObjects.set(this, []);
         this.name = `Force ${this.id}`;
         this.clickObject = (e) => this.addObjectToThisForce(e);
-        this.cachedObjects = [];
-        this.cachedDeletedObjects = [];
 
-        if (!forceToCopy) {
+        if (!forceToCopy && !databaseCopy) { // make new one
 
             this.Fx = Number();
             this.Fy = Number();
@@ -1017,12 +1116,14 @@ class Force {
                     </div>
                     `;
 
-        } else {
+        } 
+
+        if (forceToCopy) {
+
             this.Fx = forceToCopy.Fx;
             this.Fy = forceToCopy.Fy;
             this.startTime = forceToCopy.startTime;
             this.endTime = forceToCopy.endTime;
-            this.id = String(++Force.nextid);
             this.name = `Force ${this.id} (copy of '${forceToCopy.name}')`;
 
             
@@ -1078,13 +1179,71 @@ class Force {
                     </div>
                     `;
 
-            }
+        }
+
+        if (databaseCopy) {
+
+            this.id = String(databaseCopy.force_id);
+            simulation.forces.delete(this.id);
+            simulation.forces.set(this.id, this);
+            this.name = `Force ${this.id}`;
+
+            this.Fx = databaseCopy.Fx;
+            this.Fy = databaseCopy.Fy;
+            this.startTime = databaseCopy.startTime;
+            this.endTime = databaseCopy.endTime;
+
+            // Write HTML
+            let forceListContainer = document.getElementById('forceListContainer');
+            let newForceDiv = document.createElement('div');
+            newForceDiv.style = `width: 100%; height: 20%;`;
+            newForceDiv.className = `objectMenu`;
+            newForceDiv.id = `force${this.id}Menu`;
+            forceListContainer.appendChild(newForceDiv);
+            newForceDiv.innerHTML = `
+                    <div style="background-color: #0F111A;">
+                        <div class="title">
+                            <p style="margin: 0;">${this.name}</p>
+                        </div>
+                    </div>
+                    
+                    <div style="
+                        height: 100%;
+                        display: flex;
+                        background-color: #1E1F2B;">
+
+                        <div style="width: calc(100% / 3);">
+                            
+                            <button data-action="edit" data-id="${this.id}" class="objectPropertyButton">
+
+                            <span class="material-symbols-outlined">edit</span>
+                            </button>
+                        </div>
+
+                        <div style="width: calc(100% / 3);">
+                            
+                            <button data-action="copy" data-id="${this.id}" class="objectPropertyButton">
+
+                            <span class="material-symbols-outlined">content_paste</span>
+                            </button>
+                        </div>
+
+                        <div style="width: calc(100% / 3);">
+                            
+                            <button data-action="delete" data-id="${this.id}" class="objectPropertyButton">
+
+                            <span class="material-symbols-outlined">delete</span>
+                            </button>
+                        </div>
+                    </div>
+                    `;
+        }
 
         }
 
     saveChanges() {
         // Captures inputs from the edit menu and saves them
-        pauseSimulation();
+        simulation.pauseSimulation();
         document.getElementById(`force${this.id}PropertyGrid`).querySelectorAll(`input`).forEach(element => {
             switch (element.type) {
                 case 'text':
@@ -1163,7 +1322,7 @@ class Force {
     }
 
     copy() {
-        new Force(this);
+        new Force();
     }
 
     delete() {
@@ -1193,7 +1352,6 @@ class Force {
             const forces = simulation.objectToForces.get(obj);
             if (forces) {
                 forces.delete(this);
-                if (forces.size === 0) simulation.objectToForces.delete(obj);
             }
         }
         
@@ -1207,7 +1365,7 @@ class Force {
 
 
         simulation.objects.forEach((value) => {
-            if (value.isClicked(mouseX, mouseY)) { // Brute force O(n) method 🥱 works for few objects
+            if (value.isClicked(mouseX, mouseY)) { // Brute force O(n) method, works for few objects
                 if ((!(simulation.forceToObjects.get(this).includes(value)))) { // this is nested so we fewer comparisons are made. No point checking forceToObjects.get(this).includes(value) when value.isClicked(mouseX, mouseY) is false
 
                     simulation.forceToObjects.get(this).push(value);
@@ -1342,7 +1500,6 @@ class Cannonball {
     }
 }
 
-
 class Cannon {
     
     constructor(cannonAngle, cannonballSpeed, cannonX, cannonY) {
@@ -1357,13 +1514,13 @@ class Cannon {
 
         this.cannonLength = 40;
         this.cannonHeight = 20;
-        this.pivot = {x: this.x + 12.5, y: this.y}; // point to rotate the cannon about, image pos = (10, this.height) Cannon relative pos to pivot = (-12.5, 0)
+        this.pivot = {x: this.x + 12.5, y: this.y}; // point to rotate the cannon about, image pos = (this.x, this.y) Cannon relative pos to pivot = (-12.5, 0)
 
 
         this.cannonImage = null;
 
         const img = new Image();
-        img.src = `https://ia801504.us.archive.org/32/items/cannon_202104/cannon.png`;
+        img.src = `./public/assets/cannon.png`;
         img.onload = () => {
             // Create an offscreen canvas the same size as the image
             const offscreen = document.createElement('canvas');
@@ -1428,26 +1585,28 @@ class Cannon {
 
 }
 
+// Collisons
+
 function detectCollision(a, b) {
     const dx = a.current.x - b.current.x;
     const dy = a.current.y - b.current.y;
     const dist = (dx ** 2) + (dy ** 2);
 
-    return (dist <= (a.radius + b.radius) ** 2); // simplified Pythagoras since sqrt() is slow 
+    return (dist <= (a.radius + b.radius) ** 2); // simplified Pythagoras without sqrt() since sqrt() is slow 
 }
 
 function resolveCollison(a, b) {
 
-    // Perfectly elastic collision
+    // Perfectly elastic collision, kinetic energy is conserved
 
     const dx = a.current.x - b.current.x;
     const dy = a.current.y - b.current.y;
     const dist = Math.sqrt((dx ** 2) + (dy ** 2));
     if (dist === 0) return;
 
-    const nx = dx/dist;
-    const ny = dy/dist;
-    const vRel = (a.current.Vx - b.current.Vx) * nx + (a.current.Vy - b.current.Vy) * ny; // dot product
+    const nx = dx / dist;
+    const ny = dy / dist;
+    const vRel = (a.current.Vx - b.current.Vx) * nx + (a.current.Vy - b.current.Vy) * ny; // dot product, describes their relative speed
 
     if (vRel >= 0) return; // objects are moving away from each other, no need to handle collision
 

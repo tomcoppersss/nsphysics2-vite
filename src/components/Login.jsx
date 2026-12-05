@@ -43,28 +43,33 @@ const LoginPage = (props) => {
   }
 
   return (
-    <div className="centered" style={{width: '12%', height: '20%'}}>
-      <div className="loginDiv">
+    <>
 
-        <div className="loginSection">
-          <input type='text' id='usernameInput' placeholder="Username..." />
-        </div>
+      <h1 className="loginTitle">NS physics simulation</h1>
 
-        <div className="loginSection">
-          <input type='password' id='passwordInput' placeholder="Password..."/>
-        </div>
+      <div className="centered" style={{width: '12%', height: '20%'}}>
+        <div className="loginDiv">
 
-        <div className="loginSection">
-          <button id='loginSubmit' style={{width: '100%',}} type='button' disabled={loading}>Log in</button>
-        </div>
+          <div className="loginSection">
+            <input type='text' id='usernameInput' placeholder="Username..." />
+          </div>
 
-        <div className="loginSection">
-          <p>New here? <Link to="/signup">Sign up!</Link></p>
+          <div className="loginSection">
+            <input type='password' id='passwordInput' placeholder="Password..."/>
+          </div>
+
+          <div className="loginSection">
+            <button id='loginSubmit' style={{width: '100%',}} type='button' disabled={loading}>Log in</button>
+          </div>
+
+          <div className="loginSection">
+            <p>New here? <Link to="/signup">Sign up!</Link></p>
+          </div>
         </div>
+        <br />
+        {errorMessage && <ErrorBox errorMessage={errorMessage}/>}
       </div>
-      <br />
-      {errorMessage && <ErrorBox errorMessage={errorMessage}/>}
-    </div>
+    </>
   )
 }
 

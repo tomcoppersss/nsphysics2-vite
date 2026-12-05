@@ -7,6 +7,7 @@ export const AuthContextProvider = ({ children }) => {
 
     const [session, setSession] = useState(undefined);
 
+
     function toEmail(username) {
         return `${username.trim().toLowerCase()}@nsphysics2-vite.thomascopley.workers.dev`;
         /* Supabase auth does not provide native support for just username and password. 

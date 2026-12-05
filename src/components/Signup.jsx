@@ -42,35 +42,37 @@ const SignupPage = () => {
     }
 
   return (
-    <div className="centered" style={{width: '12%', height: '20%'}}>
 
-      <div className="loginDiv">
+    <>
+      <h1 className="loginTitle">NS physics simulation</h1>
 
-        <div className="loginSection">
-          <input type='text' id='usernameInput' placeholder="Username..." />
+      <div className="centered" style={{width: '12%', height: '20%'}}>
+        <div className="loginDiv">
+          <div className="loginSection">
+            <input type='text' id='usernameInput' placeholder="Username..." />
+          </div>
+
+          <div className="loginSection">
+            <input type='password' id='passwordInput' placeholder="Password..."/>
+          </div>
+
+          <div className="loginSection">
+            <input type='password' id='passwordConfirmInput' placeholder="Confirm password..."/>
+          </div>
+
+          <div className="loginSection">
+            <button id='signupSubmit' style={{width: '100%',}} type='button'>Sign up</button>
+          </div>
+
+          <div className="loginSection">
+            <p>Got an account? <Link to="/login">Log in!</Link></p>
+          </div>
         </div>
 
-        <div className="loginSection">
-          <input type='password' id='passwordInput' placeholder="Password..."/>
-        </div>
-
-        <div className="loginSection">
-          <input type='password' id='passwordConfirmInput' placeholder="Confirm password..."/>
-        </div>
-
-        <div className="loginSection">
-          <button id='signupSubmit' style={{width: '100%',}} type='button'>Sign up</button>
-        </div>
-
-        <div className="loginSection">
-          <p>Got an account? <Link to="/login">Log in!</Link></p>
-        </div>
-
+        <br />
+        {errorMessage && <ErrorBox errorMessage={errorMessage}/>}
       </div>
-
-      <br />
-      {errorMessage && <ErrorBox errorMessage={errorMessage}/>}
-    </div>
+    </>
   )
 }
 

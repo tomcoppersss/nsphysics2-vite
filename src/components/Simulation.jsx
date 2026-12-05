@@ -1,7 +1,104 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { UserAuth } from '../context/AuthContext.jsx'
-import { init, cleanup } from '../physics.js';
+import { init, cleanup, GeneralSimObject, Force, simulation, initialiseSimulation } from '../physics.js';
 import { useNavigate } from 'react-router-dom';
+import { useSettings } from '../context/SettingsContext.jsx';
+import { supabase } from '../lib/supabaseClient.js';
+
+async function getSimulations(userId) {
+
+  // Retrieve instance from DB
+  
+  const { data, error } = await supabase.from('user_instances').select('*').eq('user_id', userId);
+
+  if (error) {
+    console.error(error.message);
+    return {success: false, errorMessage: error.message};
+  }
+
+  console.log(data);
+  return {success: true, data: data}
+}
+
+async function loadSimulation(instanceId) {
+
+  // Loads simulation from DB given its instance ID
+
+  // Load objects
+
+  const { data: objectData, error: objectError } = await supabase.from('object_data').select('*').eq('instance_id', instanceId);
+
+  if (objectError) {
+    console.error(objectError.message);
+    return {success: false, errorMessage: objectError.message};
+  }
+
+  // Load forces
+
+  const { data: forceData, error: forceError } = await supabase.from('force_data').select('*').eq('instance_id', instanceId);
+
+  if (forceError) {
+    console.error(forceError.message);
+    return {success: false, errorMessage: forceError.message};
+  }
+
+  // Reset simulation - don't want to combine the existing simulation with the newly loaded one
+
+  simulation = initialiseSimulation('Create your own', null);
+
+  // Instantiate objects and forces. simulation.objects and simulation.forces are handled here, and arrays in bidirectional hash map are initialised but empty
+
+  objectData.forEach(row => {
+    new GeneralSimObject(null, row);
+  })
+
+  forceData.forEach(row => {
+    new Force(null, row);
+  })
+
+  // Add to bidirectional hash map
+
+  // ensure a clean slate
+  simulation.objectToForces = null;
+  simulation.forceToObjects = null;
+
+  // Load object / force connections
+
+  const { data: appliedForcesData, error: appliedForcesError } = await supabase.from('applied_forces').select('*').eq('instance_id', instanceId);
+
+  if (appliedForcesError) {
+    console.error(appliedForcesError.message);
+    return {success: false, errorMessage: appliedForcesError.message};
+  }
+
+  appliedForcesData.forEach(row => {
+
+    const object = simulation.objects.get(row.object_id);
+    const force = simulation.forces.get(row.force_id);
+
+    if (!object || !force) return;
+
+    simulation.objectToForces.get(object).push(force);
+    simulation.forceToObjects.get(force).push(object);
+
+  })
+}
+
+async function deleteSimulation(instanceId) {
+
+  const { data, error } = await supabase.from('user_instances').delete().eq('instance_id', instanceId)
+
+  if (error) {
+    return { success: false, errorMessage: error.message }
+  }
+
+  return { success: true, data: data}
+
+}
+ 
+async function newSimulation() {
+
+}
 
 const ObjectSidebar = () => {
   return (
@@ -113,17 +210,137 @@ const ProjectileMotionSidebar = () => {
   )
 }
 
+const SavedSimulationItem = (props) => {
+
+  const { session } = UserAuth();
+  const userId = session?.user?.id; 
+
+  return (
+    <div key={props.instance_id} value={props.instance_id} className='simulationsListItem'>
+      
+      <p>{props.name}</p>
+    
+      <button onClick={e => {loadSimulation(e.currentTarget.parentElement.key, /* just finds the key (instance_id) of the parent div of this button*/ userId)}}>
+        Load
+      </button>
+
+      <button onClick={e => {deleteSimulation(e.currentTarget.parentElement.key)}}>
+        Delete
+      </button>
+    </div>
+  )
+}
+
+const SavedSimulationsList = () => {
+
+  const [simulations, setSimulations] = useState(null);
+  const [errorMessage, setErrorMessage] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const { session } = UserAuth();
+  const userId = session?.user?.id;
+ 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const result = await getSimulations(userId);
+      if (cancelled) return;
+
+      if (result.errorMessage) {
+        setErrorMessage(result.errorMessage);
+      } else {
+        setSimulations(result.data);
+      }
+      setLoading(false);
+    }
+
+    load();
+    return () => { cancelled = true; };
+  }, []);
+
+  if (loading) return (
+    <div style={{backgroundColor: 'var(--simulation-button)', height: '80%', display: 'flex', justifyContent: 'center', alignItems: 'center'}}>
+      <p>Loading...</p>
+    </div>
+  );
+  if (errorMessage) return (
+    <div style={{backgroundColor: 'var(--simulation-button)', height: '80%', display: 'flex', justifyContent: 'center', alignItems: 'center'}}>
+      <p>{errorMessage}</p>
+    </div>
+  );
+
+  console.log(simulations);
+
+
+  return (
+    <>
+      <div style={{backgroundColor: 'var(--simulation-button)', height: '80%', display: 'flex', flexDirection: 'column'}}>
+        <div style={{overflowY: 'auto', height: '90%'}}>
+          {
+            (!simulations || simulations.length === 0) ?
+              <p style={{margin: '10px'}}>Nothing to see here for now.</p> // fallback if none found
+            :
+            (simulations.map(sim => (
+              <SavedSimulationItem key={sim.instance_id} instance_id={sim.instance_id} name={sim.instance_name} />
+              
+            )))
+          }
+        </div>
+
+        <div className='simulationsListItem' style={{marginTop: 'auto', /* positions it at the bottom */ marginBottom: '10px'}}>
+          <button onClick={newSimulation}>+ New Simulation</button>
+        </div>
+      </div>
+    </>
+  )
+
+}
+
+
+const SavedSimulationMenu = ({ onClose }) => {
+
+  return (
+    <div className="savedSimulationsMenu">
+
+      <div style={{height: '10%', width: '100%', backgroundColor: 'var(--dark-bg)', display: 'flex', flexDirection: 'column'}}>
+         {/* Header */}
+      </div>
+
+      <div style={{width: '100%', height: '80%', flex: 1, minHeight: 0, overflowY: 'auto'}}>
+        {/* Body */}
+        
+        <div style={{width: '80%', height: '90%', borderRadius: '5px', justifySelf: 'center'}}>
+          <h2 style={{height: '10%'}}>Saved simulations list</h2>
+
+          <SavedSimulationsList />
+        </div>
+
+
+      </div>
+
+      <div style={{height: '10%', width: '100%', backgroundColor: 'var(--dark-bg)', display: 'flex'}}>
+         {/* Footer */}
+         <button onClick={onClose}>Close</button>
+      </div>
+
+    </div>
+  )
+}
+
 const SimulationPage = (props) => {
 
   const { logout } = UserAuth();
+  const { settings } = useSettings();
 
   const navigate = useNavigate();
   const navigateSettings = () => {
     navigate('/settings');
   }
 
+  const [ savedSimMenu, setSavedSimMenu ] = useState(false);
+
   useEffect(() => {
-    init();
+    init(settings);
     return () => cleanup();
   }, []);
 
@@ -159,12 +376,9 @@ const SimulationPage = (props) => {
           </div>
 
           <div style={{ width: '50%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-            <select id="selectSavedSim" data-lastselected="" style={{ width: '75%', height: '50%' }} defaultValue="hi">
-              <option>Select saved sim:</option>
-              <option>Projectile motion</option>
-              <option>Momentum</option>
-              <option>Create your own</option>
-            </select>
+            <button id="openSavedSimMenu" style={{ width: '60%', height: '50%' }} defaultValue="" onClick={() => setSavedSimMenu(true)}>
+                Saved simulations
+            </button>
           </div>
 
         </div>
@@ -199,6 +413,8 @@ const SimulationPage = (props) => {
           {props.rightSidebar}
         </div>
       </div>
+
+      {savedSimMenu ? <SavedSimulationMenu onClose={() => setSavedSimMenu(false)}/> : null}
     </>
   )
 }

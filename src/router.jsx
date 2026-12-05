@@ -7,11 +7,28 @@ import ProtectedRoute from './components/ProtectedRoute.jsx';
 
 const router = createBrowserRouter([
     // Determines which component to render based on the path. Allows us to use useNavigate() to redirect to other components
-    {path: "/", element: <LoginPage />},
-    {path: "/login", element: <LoginPage />},
-    {path: "/signup", element: <SignupPage />},
-    {path: "/simulation", element: <ProtectedRoute><SimulationPage /></ProtectedRoute>},
-    {path: "/settings", element: <ProtectedRoute><SettingsPage /></ProtectedRoute>}
+    {path: "/", element: 
+        <LoginPage />
+    },
+    {path: "/login", element: 
+        <LoginPage />
+    },
+    {path: "/signup", element: 
+        <SignupPage />
+    },
+    {path: "/simulation", element: 
+        <ProtectedRoute>
+                <SimulationPage />
+        </ProtectedRoute>
+    },
+    {path: "/settings", element: 
+        <ProtectedRoute>
+                <SettingsPage />
+        </ProtectedRoute>
+    },
+    { path: '*', element: 
+        <LoginPage replace />
+    }
 ]);
 
 export default router
